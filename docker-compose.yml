@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  stockmind-app:
+    build: .
+    container_name: stockmind-app
+    ports:
+      - "3000:3000"
+      - "3004:3004"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+      - WEBSOCKET_PORT=3004
+      # Add your API keys here or use .env file
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-demo}
+      - IEX_CLOUD_API_KEY=${IEX_CLOUD_API_KEY:-demo}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-demo}
+    volumes:
+      - ./.env.local:/app/.env.local:ro
+    restart: unless-stopped
+    networks:
+      - stockmind-network
+
+  # Optional: Redis for caching (for production use)
+  redis:
+    image: redis:7-alpine
+    container_name: stockmind-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - stockmind-network
+    command: redis-server --appendonly yes
+
+  # Optional: PostgreSQL database (for production use)
+  postgres:
+    image: postgres:15-alpine
+    container_name: stockmind-postgres
+    environment:
+      - POSTGRES_DB=stockmind
+      - POSTGRES_USER=stockmind
+      - POSTGRES_PASSWORD=stockmind_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    restart: unless-stopped
+    networks:
+      - stockmind-network
+
+volumes:
+  redis_data:
+  postgres_data:
+
+networks:
+  stockmind-network:
+    driver: bridge
